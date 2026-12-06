@@ -15,13 +15,15 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y live-build git
+          sudo apt-get install -y live-build git xorriso squashfs-tools isolinux syslinux-common
 
-      - name: Configure and Build
+      - name: Configure Build
         run: |
+          # Clean out any leftover live-build artifacts
+          sudo rm -rf auto config binary chroot .build cache
+          
           mkdir -p auto config/package-lists
           
-          # Create config
           cat > auto/config << 'EOF'
           #!/bin/sh
           set -e
@@ -39,7 +41,6 @@ jobs:
           EOF
           chmod +x auto/config
 
-          # Create package list
           cat > config/package-lists/base.list.chroot << 'EOF'
           xfwm4
           xfce4-panel
@@ -54,13 +55,19 @@ jobs:
           vim
           EOF
 
-          # Build
-          sudo lb clean --purge
-          sudo lb config
-          sudo lb build
+      - name: Build the ISO
+        run: |
+          sudo -E lb clean --purge
+          sudo -E lb config
+          sudo -E lb build 2>&1 | tee build.log
 
-      - name: Upload ISO
+      - name: Show build log on failure
+        if: failure()
+        run: tail -100 build.log
+
+      - name: Upload ISO Artifact
         uses: actions/upload-artifact@v4
         with:
           name: superhuman-os-iso
           path: "*.iso"
+          retention-days: 7
