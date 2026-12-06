@@ -1,0 +1,66 @@
+name: Build SUPER HUMAN OS Lite
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build git
+
+      - name: Configure and Build
+        run: |
+          mkdir -p auto config/package-lists
+          
+          # Create config
+          cat > auto/config << 'EOF'
+          #!/bin/sh
+          set -e
+          lb config noauto \
+            --mode debian \
+            --distribution bookworm \
+            --architectures amd64 \
+            --linux-flavours amd64 \
+            --binary-images iso-hybrid \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --apt-recommends false \
+            --initramfs live-boot \
+            --debian-installer none \
+            --bootappend-live "boot=live components quiet username=superhuman hostname=superhuman"
+          EOF
+          chmod +x auto/config
+
+          # Create package list
+          cat > config/package-lists/base.list.chroot << 'EOF'
+          xfwm4
+          xfce4-panel
+          xfce4-terminal
+          thunar
+          lightdm
+          network-manager
+          git
+          curl
+          python3
+          nano
+          vim
+          EOF
+
+          # Build
+          sudo lb clean --purge
+          sudo lb config
+          sudo lb build
+
+      - name: Upload ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: superhuman-os-iso
+          path: "*.iso"
