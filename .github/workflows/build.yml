@@ -20,6 +20,7 @@ jobs:
 
       - name: Configure Build
         run: |
+          # Create the config files fresh
           mkdir -p auto config/package-lists
           
           cat > auto/config << 'EOF'
@@ -35,6 +36,16 @@ jobs:
             --apt-recommends false \
             --initramfs live-boot \
             --debian-installer none \
+            --mirror-bootstrap "http://deb.debian.org/debian/" \
+            --mirror-chroot "http://deb.debian.org/debian/" \
+            --mirror-chroot-security "http://security.debian.org/debian-security/" \
+            --mirror-binary "http://deb.debian.org/debian/" \
+            --mirror-binary-security "http://security.debian.org/debian-security/" \
+            --parent-mirror-bootstrap "http://deb.debian.org/debian/" \
+            --parent-mirror-chroot "http://deb.debian.org/debian/" \
+            --parent-mirror-chroot-security "http://security.debian.org/debian-security/" \
+            --parent-mirror-binary "http://deb.debian.org/debian/" \
+            --parent-mirror-binary-security "http://security.debian.org/debian-security/" \
             --bootappend-live "boot=live components quiet username=superhuman hostname=superhuman"
           EOF
           chmod +x auto/config
@@ -55,16 +66,21 @@ jobs:
 
       - name: Run lb config
         run: |
+          # DO NOT run 'lb clean --purge' here, it deletes the files above!
           sudo -E lb config
 
       - name: Build the ISO
         run: |
-          # We use 'set +e' so that if lb build fails, we still run the log command
+          # Use set +e to capture the exit code and print logs even if it fails
           set +e
-          sudo -E lb build
-          EXIT_CODE=$?
+          sudo -E lb build 2>&1 | tee build.log
+          EXIT_CODE=${PIPESTATUS[0]}
           echo "lb build finished with exit code: $EXIT_CODE"
           exit $EXIT_CODE
+
+      - name: Show ISO files
+        if: always()
+        run: ls -lh *.iso || echo "NO ISO FOUND"
 
       - name: Upload ISO Artifact
         uses: actions/upload-artifact@v4
