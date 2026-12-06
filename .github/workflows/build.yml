@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -19,11 +20,9 @@ jobs:
 
       - name: Configure Build
         run: |
-          # Clean out any leftover live-build artifacts
-          sudo rm -rf auto config binary chroot .build cache
-          
+          # Create the config files (do NOT clean after this step)
           mkdir -p auto config/package-lists
-          
+
           cat > auto/config << 'EOF'
           #!/bin/sh
           set -e
@@ -55,19 +54,33 @@ jobs:
           vim
           EOF
 
+      - name: Verify config files exist
+        run: |
+          echo "=== auto/config ==="
+          cat auto/config
+          echo "=== base.list.chroot ==="
+          cat config/package-lists/base.list.chroot
+
+      - name: Run lb config
+        run: |
+          sudo -E lb config
+
       - name: Build the ISO
         run: |
-          sudo -E lb clean --purge
-          sudo -E lb config
           sudo -E lb build 2>&1 | tee build.log
 
-      - name: Show build log on failure
-        if: failure()
+      - name: Show last 100 lines of build log
+        if: always()
         run: tail -100 build.log
+
+      - name: Show ISO files
+        if: always()
+        run: ls -lh *.iso || echo "NO ISO FOUND"
 
       - name: Upload ISO Artifact
         uses: actions/upload-artifact@v4
         with:
           name: superhuman-os-iso
           path: "*.iso"
+          if-no-files-found: error
           retention-days: 7
