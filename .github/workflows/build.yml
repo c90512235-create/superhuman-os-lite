@@ -20,7 +20,6 @@ jobs:
 
       - name: Configure Build
         run: |
-          # Create the config files fresh
           mkdir -p auto config/package-lists
           
           cat > auto/config << 'EOF'
@@ -54,29 +53,18 @@ jobs:
           vim
           EOF
 
-      - name: Verify config files exist
-        run: |
-          echo "=== auto/config ==="
-          cat auto/config
-          echo "=== base.list.chroot ==="
-          cat config/package-lists/base.list.chroot
-
       - name: Run lb config
         run: |
-          # DO NOT run 'lb clean --purge' here, it deletes the files above!
           sudo -E lb config
 
       - name: Build the ISO
         run: |
-          sudo -E lb build 2>&1 | tee build.log
-
-      - name: Show last 100 lines of build log
-        if: always()
-        run: tail -100 build.log
-
-      - name: Show ISO files
-        if: always()
-        run: ls -lh *.iso || echo "NO ISO FOUND"
+          # We use 'set +e' so that if lb build fails, we still run the log command
+          set +e
+          sudo -E lb build
+          EXIT_CODE=$?
+          echo "lb build finished with exit code: $EXIT_CODE"
+          exit $EXIT_CODE
 
       - name: Upload ISO Artifact
         uses: actions/upload-artifact@v4
