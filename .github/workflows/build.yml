@@ -20,9 +20,9 @@ jobs:
 
       - name: Configure Build
         run: |
-          # Create the config files (do NOT clean after this step)
+          # Create the config files fresh
           mkdir -p auto config/package-lists
-
+          
           cat > auto/config << 'EOF'
           #!/bin/sh
           set -e
@@ -63,6 +63,7 @@ jobs:
 
       - name: Run lb config
         run: |
+          # DO NOT run 'lb clean --purge' here, it deletes the files above!
           sudo -E lb config
 
       - name: Build the ISO
