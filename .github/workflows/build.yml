@@ -8,22 +8,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install dependencies
+      - name: Build ISO inside Debian container
         run: |
-          sudo apt-get update
-          sudo apt-get install -y live-build git xorriso squashfs-tools isolinux syslinux-common
+          docker run --rm --privileged \
+            -v "${{ github.workspace }}:/build" \
+            -w /build \
+            debian:bookworm bash -c '
+              set -e
+              apt-get update
+              apt-get install -y live-build git xorriso squashfs-tools isolinux syslinux-common
 
-      - name: Configure Build
-        run: |
-          # Create the config files fresh
-          mkdir -p auto config/package-lists
-          
-          cat > auto/config << 'EOF'
+              # Clean any stale artifacts (workspace is fresh, but be safe)
+              rm -rf auto config binary chroot .build cache
+
+              mkdir -p auto config/package-lists
+
+              cat > auto/config << "EOF"
           #!/bin/sh
           set -e
           lb config noauto \
@@ -36,21 +41,11 @@ jobs:
             --apt-recommends false \
             --initramfs live-boot \
             --debian-installer none \
-            --mirror-bootstrap "http://deb.debian.org/debian/" \
-            --mirror-chroot "http://deb.debian.org/debian/" \
-            --mirror-chroot-security "http://security.debian.org/debian-security/" \
-            --mirror-binary "http://deb.debian.org/debian/" \
-            --mirror-binary-security "http://security.debian.org/debian-security/" \
-            --parent-mirror-bootstrap "http://deb.debian.org/debian/" \
-            --parent-mirror-chroot "http://deb.debian.org/debian/" \
-            --parent-mirror-chroot-security "http://security.debian.org/debian-security/" \
-            --parent-mirror-binary "http://deb.debian.org/debian/" \
-            --parent-mirror-binary-security "http://security.debian.org/debian-security/" \
             --bootappend-live "boot=live components quiet username=superhuman hostname=superhuman"
           EOF
-          chmod +x auto/config
+              chmod +x auto/config
 
-          cat > config/package-lists/base.list.chroot << 'EOF'
+              cat > config/package-lists/base.list.chroot << "EOF"
           xfwm4
           xfce4-panel
           xfce4-terminal
@@ -64,19 +59,11 @@ jobs:
           vim
           EOF
 
-      - name: Run lb config
-        run: |
-          # DO NOT run 'lb clean --purge' here, it deletes the files above!
-          sudo -E lb config
+              lb config
+              lb build
 
-      - name: Build the ISO
-        run: |
-          # Use set +e to capture the exit code and print logs even if it fails
-          set +e
-          sudo -E lb build 2>&1 | tee build.log
-          EXIT_CODE=${PIPESTATUS[0]}
-          echo "lb build finished with exit code: $EXIT_CODE"
-          exit $EXIT_CODE
+              ls -lh *.iso
+            '
 
       - name: Show ISO files
         if: always()
