@@ -1,4 +1,4 @@
-name: Build SUPER HUMAN OS Lite
+name: Build SUPER HUMAN OS V2
 
 on:
   push:
@@ -13,13 +13,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Create Configuration and Custom Apps
+      - name: Create V2 System
         run: |
           mkdir -p auto config/package-lists
           mkdir -p config/includes.chroot/usr/local/bin
           mkdir -p config/includes.chroot/etc/skel/Desktop
-          
-          # 1. Create the auto/config file
+          mkdir -p config/includes.chroot/etc/skel/Projects
+
+          # 1. System Configuration (With Permanent Boot Fixes)
           cat > auto/config << 'EOF'
           #!/bin/sh
           set -e
@@ -37,21 +38,20 @@ jobs:
           EOF
           chmod +x auto/config
 
-          # 2. Create the massive package list
+          # 2. Package List
           cat > config/package-lists/base.list.chroot << 'EOF'
-          # Desktop & Browser
           xfce4
           xfce4-terminal
           thunar
           lightdm
           network-manager
+          network-manager-gnome
           chromium
-          
-          # Hardware & Wi-Fi Drivers
           firmware-iwlwifi
           firmware-misc-nonfree
-          
-          # Programming Languages & Tools
+          firmware-realtek
+          live-boot
+          live-config
           build-essential
           git
           curl
@@ -67,102 +67,157 @@ jobs:
           cargo
           php
           default-jdk
-          
-          # Editors & Utilities
           nano
           vim
           htop
           tmux
           geany
-          
-          # Cybersecurity Tools
+          zenity
+          xdg-utils
           nmap
-          wireshark
           tcpdump
           netcat-openbsd
-          aircrack-ng
-          hydra
-          sqlmap
-          gobuster
           openssh-client
+          sudo
+          gh
           EOF
 
-          # 3. Create the AI Assistant Centre App (Python)
-          cat > config/includes.chroot/usr/local/bin/superhuman-ai << 'EOF'
+          # 3. AI Hub (Python GUI)
+          cat > config/includes.chroot/usr/local/bin/superhuman-ai-hub << 'PYEOF'
           #!/usr/bin/env python3
           import tkinter as tk
           from tkinter import ttk, scrolledtext
-          import urllib.request, json, os
+          import webbrowser
 
-          PROFILES = ["AI Developer", "AI Web Builder", "AI Mobile App Builder", "AI Game Developer", "AI Debugger", "AI Database Expert", "AI Project Manager"]
+          AIS = {
+            "Meta AI (FREE)": "https://www.meta.ai",
+            "ChatGPT": "https://chat.openai.com",
+            "DeepSeek (Cheap Coding)": "https://chat.deepseek.com",
+            "Gemini": "https://gemini.google.com",
+            "Grok": "https://grok.com",
+            "Claude": "https://claude.ai",
+            "Antigravity (Google)": "https://antigravity.google",
+          }
 
-          def send():
-              user_text = entry.get().strip()
-              if not user_text: return
-              entry.delete(0, "end")
+          def open_ai():
+              name = ai_var.get()
+              webbrowser.open(AIS[name])
               chat.configure(state="normal")
-              chat.insert("end", f"\n[{profile_var.get()}] You:\n{user_text}\n\nAssistant:\n", "user")
-              chat.insert("end", "[System] Checking for local Ollama or Cloud API...\n", "sys")
+              chat.insert("end", f"\nOpening {name} in Chromium...\nLogin with your account. Paste code back to Project Creator.\n")
               chat.configure(state="disabled")
-              chat.see("end")
-              # (Backend integration goes here in future updates)
 
           root = tk.Tk()
-          root.title("SUPER HUMAN OS - AI Assistant Centre")
-          root.geometry("800x600")
+          root.title("SUPER HUMAN OS V2 - AI HUB")
+          root.geometry("850x620")
           root.configure(bg="#0a0e27")
-
-          tk.Label(root, text="SUPER HUMAN OS | AI CONTROL CENTRE", bg="#0a0e27", fg="#7c4dff", font=("Sans", 16, "bold")).pack(pady=10)
+          
+          tk.Label(root, text="SUPER HUMAN OS V2 | AI HUB - 7 AIs", bg="#0a0e27", fg="#7c4dff", font=("Sans", 16, "bold")).pack(pady=10)
+          tk.Label(root, text="Save projects direct to YOUR GitHub!", bg="#0a0e27", fg="#ffd700", font=("Sans", 10, "bold")).pack()
           
           top = tk.Frame(root, bg="#0a0e27")
-          top.pack(fill="x", padx=10)
-          tk.Label(top, text="Department:", bg="#0a0e27", fg="white").pack(side="left")
-          profile_var = tk.StringVar(value=PROFILES[0])
-          ttk.Combobox(top, textvariable=profile_var, values=PROFILES, state="readonly", width=30).pack(side="left", padx=10)
-
+          top.pack(fill="x", padx=10, pady=5)
+          tk.Label(top, text="Choose AI:", bg="#0a0e27", fg="white").pack(side="left")
+          
+          ai_var = tk.StringVar(value=list(AIS.keys())[0])
+          ttk.Combobox(top, textvariable=ai_var, values=list(AIS.keys()), state="readonly", width=35).pack(side="left", padx=10)
+          tk.Button(top, text="OPEN AI in Browser", command=open_ai, bg="#3d5afe", fg="white", font=("Sans", 10, "bold")).pack(side="left")
+          
           chat = scrolledtext.ScrolledText(root, bg="#121735", fg="#e0e6ff", font=("Sans", 11))
           chat.pack(fill="both", expand=True, padx=10, pady=10)
-          chat.insert("end", "Welcome to SUPER HUMAN OS.\nSelect a department above and type your request.\n")
+          chat.insert("end", "Welcome to SUPER HUMAN OS V2\n\n1. Choose an AI above\n2. Click OPEN AI\n3. Login with YOUR account\n4. Ask for code / app\n5. Copy code to Project Creator\n")
           chat.configure(state="disabled")
-
-          bottom = tk.Frame(root, bg="#0a0e27")
-          bottom.pack(fill="x", padx=10, pady=10)
-          entry = tk.Entry(bottom, bg="#121735", fg="white", font=("Sans", 11))
-          entry.pack(side="left", fill="x", expand=True, ipady=5)
-          tk.Button(bottom, text="Send", command=send, bg="#3d5afe", fg="white", font=("Sans", 10, "bold")).pack(side="left", padx=10)
-          entry.bind("<Return>", lambda e: send())
+          
           root.mainloop()
-          EOF
-          chmod +x config/includes.chroot/usr/local/bin/superhuman-ai
+          PYEOF
+          chmod +x config/includes.chroot/usr/local/bin/superhuman-ai-hub
 
-          # 4. Create Desktop Shortcut for AI App
-          cat > config/includes.chroot/etc/skel/Desktop/ai-centre.desktop << 'EOF'
+          # 4. Save to GitHub Script (Fixed Git Init)
+          cat > config/includes.chroot/usr/local/bin/save-to-github << 'EOF'
+          #!/bin/bash
+          cd ~/Projects 2>/dev/null || mkdir -p ~/Projects && cd ~/Projects
+          
+          if [ ! -d ".git" ]; then
+            git init
+            git branch -M main
+            # You will need to replace this URL with your actual repo URL once you create it
+            git remote add origin https://github.com/c90512235-create/superhuman-os.git
+            
+            zenity --info --title="Setup GitHub" --text="First time setup.\n\nYou must login first. Open the terminal and run:\ngh auth login\n\nThen run this script again." 2>/dev/null
+            exit 0
+          fi
+          
+          MSG=$(zenity --entry --title="Save to GitHub" --text="What did you make? e.g. My Antivirus App" 2>/dev/null)
+          if [ -z "$MSG" ]; then exit 0; fi
+          
+          git add .
+          git commit -m "$MSG"
+          git push -u origin main
+          zenity --info --title="Saved!" --text="Saved to GitHub successfully!" 2>/dev/null
+          EOF
+          chmod +x config/includes.chroot/usr/local/bin/save-to-github
+
+          # 5. Money Scanner
+          cat > config/includes.chroot/usr/local/bin/money-scanner << 'EOF'
+          #!/bin/bash
+          xdg-open https://www.tradingview.com &
+          xdg-open https://www.exness.com &
+          zenity --info --title="MONEY SCANNER" --text="1. Open TradingView\n2. Open Exness\n3. Use FX MASTER signals" 2>/dev/null
+          EOF
+          chmod +x config/includes.chroot/usr/local/bin/money-scanner
+
+          # 6. Desktop Shortcuts
+          for APP in "superhuman-ai-hub:AI HUB - 7 AIs:utilities-terminal" "save-to-github:SAVE TO GITHUB:folder-remote" "money-scanner:MONEY SCANNER:money"; do
+            NAME=$(echo $APP | cut -d: -f1); TITLE=$(echo $APP | cut -d: -f2); ICON=$(echo $APP | cut -d: -f3)
+            cat > config/includes.chroot/etc/skel/Desktop/${NAME}.desktop << DESKEOF
           [Desktop Entry]
           Type=Application
-          Name=AI Assistant Centre
-          Exec=/usr/local/bin/superhuman-ai
-          Icon=utilities-terminal
+          Name=${TITLE}
+          Exec=/usr/local/bin/${NAME}
+          Icon=${ICON}
           Terminal=false
-          EOF
-          chmod +x config/includes.chroot/etc/skel/Desktop/ai-centre.desktop
+          Categories=Development;
+          DESKEOF
+            chmod +x config/includes.chroot/etc/skel/Desktop/${NAME}.desktop
+          done
 
-          # 5. Create Project Creator App
+          # 7. Project Creator V2
           cat > config/includes.chroot/usr/local/bin/project-creator << 'EOF'
           #!/bin/bash
-          PROJECT_NAME=$(zenity --entry --title="Project Creator" --text="Enter project name:" 2>/dev/null)
+          PROJECT_NAME=$(zenity --entry --title="Project Creator V2" --text="Enter project name:" 2>/dev/null)
           if [ -z "$PROJECT_NAME" ]; then exit 0; fi
-          PROJECT_TYPE=$(zenity --list --title="Project Type" --column="Type" "Python" "Web" "Node" 2>/dev/null)
+          
+          PROJECT_TYPE=$(zenity --list --title="Project Type" --column="Type" "Python" "Web" "Node" "Antivirus Scanner (Legal)" "Password Manager (Legal)" "Phone Repair Helper" 2>/dev/null)
           if [ -z "$PROJECT_TYPE" ]; then exit 0; fi
+          
           mkdir -p ~/Projects/$PROJECT_NAME
           cd ~/Projects/$PROJECT_NAME
+          
           if [ "$PROJECT_TYPE" = "Python" ]; then echo "print('Hello Super Human')" > main.py; fi
           if [ "$PROJECT_TYPE" = "Web" ]; then echo "<h1>Hello Super Human</h1>" > index.html; fi
           if [ "$PROJECT_TYPE" = "Node" ]; then npm init -y >/dev/null 2>&1; fi
+          if [ "$PROJECT_TYPE" = "Antivirus Scanner (Legal)" ]; then echo "print('Scanning your files...')" > scanner.py; fi
+          if [ "$PROJECT_TYPE" = "Password Manager (Legal)" ]; then echo "<h1>My Password Vault</h1>" > index.html; fi
+          if [ "$PROJECT_TYPE" = "Phone Repair Helper" ]; then echo "<h1>Phone Repair Helper</h1>" > index.html; fi
+          
+          zenity --question --title="Save to GitHub?" --text="Save $PROJECT_NAME to GitHub?" 2>/dev/null
+          if [ $? -eq 0 ]; then /usr/local/bin/save-to-github; fi
+          
           xdg-open ~/Projects/$PROJECT_NAME
           EOF
           chmod +x config/includes.chroot/usr/local/bin/project-creator
+          
+          cat > config/includes.chroot/etc/skel/Desktop/project-creator.desktop << 'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Project Creator V2
+          Exec=/usr/local/bin/project-creator
+          Icon=folder-new
+          Terminal=false
+          Categories=Development;
+          EOF
+          chmod +x config/includes.chroot/etc/skel/Desktop/project-creator.desktop
 
-      - name: Build ISO inside Debian Container
+      - name: Build ISO
         run: |
           docker run --rm --privileged \
             -v "${{ github.workspace }}:/build" \
@@ -170,9 +225,8 @@ jobs:
             debian:bookworm bash -c '
               set -e
               apt-get update
-              apt-get install -y live-build git xorriso squashfs-tools isolinux syslinux-common
+              apt-get install -y live-build git xorriso squashfs-tools isolinux syslinux-common ca-certificates
               rm -rf binary chroot .build cache
-              lb config
               lb build
               ls -lh *.iso
             '
@@ -180,7 +234,7 @@ jobs:
       - name: Upload ISO Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: superhuman-os-iso
+          name: superhuman-os-v2-iso
           path: "*.iso"
           if-no-files-found: error
           retention-days: 7
